@@ -243,6 +243,33 @@
     cursor: pointer;
     padding: 4px 0;
   }
+  .win-block {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    background: var(--card-2);
+  }
+  .win-header {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 8px;
+  }
+  .win-header .hint {
+    display: block;
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 0.78rem;
+    margin-top: 2px;
+  }
+  .summary .line.deduct span:last-child { color: var(--danger); }
+  .summary .final {
+    font-weight: 700;
+    font-size: 1.2rem;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    margin-top: 4px;
+    color: var(--accent-2);
+  }
   .ios-hint {
     display: none;
     background: var(--card-2);
@@ -262,7 +289,7 @@
   <div class="top-row">
     <div>
       <h1>Daily Tally Calculator</h1>
-      <div class="sub">Enter names &amp; amounts per draw. Total and balance (× 0.73) calculate automatically and save per day.</div>
+      <div class="sub">Enter names &amp; amounts per draw. Total and balance (× 0.73) calculate automatically. Add winnings (× 800) to deduct from balance and save per day.</div>
     </div>
     <button class="install-btn" id="installBtn">Install App</button>
   </div>
@@ -283,10 +310,23 @@
   </div>
 
   <div class="card">
+    <div class="win-block">
+      <div class="win-header">Winnings
+        <span class="hint">Enter winning number/amount (e.g. 20). Each is × 800 and deducted from your balance.</span>
+      </div>
+      <div id="winningsContainer"></div>
+      <button class="btn-add" id="addWinBtn" type="button">+ Add Winning</button>
+      <div class="subtotal">Winnings payout (× 800): <span id="winningsSubtotal">0.00</span></div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="summary" id="summaryBox">
       <div class="line"><span>Total</span><span id="totalVal">0.00</span></div>
       <div class="line total"><span>Grand Total</span><span id="grandTotalVal">0.00</span></div>
       <div class="line balance"><span>Balance (× 0.73)</span><span id="balanceVal">0.00</span></div>
+      <div class="line deduct"><span>Winnings Payout (× 800)</span><span id="winningsPayoutVal">0.00</span></div>
+      <div class="line final"><span>Final Balance</span><span id="finalBalanceVal">0.00</span></div>
     </div>
     <button class="btn-save" id="saveBtn">Save Today's Entry</button>
   </div>
@@ -340,6 +380,19 @@ function makeEntryRow(drawId) {
   return row;
 }
 
+function makeWinRow() {
+  const row = document.createElement('div');
+  row.className = 'entry-row';
+  row.innerHTML = `
+    <input type="text" class="name" placeholder="Name (optional)" />
+    <input type="number" class="amount" placeholder="Winning amount" step="0.01" inputmode="decimal" />
+    <button class="btn-remove" type="button">✕</button>
+  `;
+  row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalc));
+  row.querySelector('.btn-remove').addEventListener('click', () => { row.remove(); recalc(); });
+  return row;
+}
+
 function addDraw(label) {
   drawCount++;
   const drawId = 'draw' + drawCount;
@@ -378,10 +431,24 @@ function recalc() {
     block.querySelector('.draw-subtotal').textContent = subtotal.toFixed(2);
     grandTotal += subtotal;
   });
+
+  let winningsRaw = 0;
+  document.querySelectorAll('#winningsContainer .entry-row').forEach(row => {
+    const amt = parseFloat(row.querySelector('.amount').value);
+    if (!isNaN(amt)) winningsRaw += amt;
+  });
+  const winningsPayout = winningsRaw * 800;
+
+  const balance = grandTotal * 0.73;
+  const finalBalance = balance - winningsPayout;
+
   document.getElementById('totalVal').textContent = grandTotal.toFixed(2);
   document.getElementById('grandTotalVal').textContent = grandTotal.toFixed(2);
-  document.getElementById('balanceVal').textContent = (grandTotal * 0.73).toFixed(2);
-  return grandTotal;
+  document.getElementById('balanceVal').textContent = balance.toFixed(2);
+  document.getElementById('winningsSubtotal').textContent = winningsPayout.toFixed(2);
+  document.getElementById('winningsPayoutVal').textContent = winningsPayout.toFixed(2);
+  document.getElementById('finalBalanceVal').textContent = finalBalance.toFixed(2);
+  return { grandTotal, balance, winningsPayout, finalBalance };
 }
 
 function collectData() {
@@ -397,9 +464,18 @@ function collectData() {
     });
     if (entries.length) draws.push({ title, entries });
   });
+  const winnings = [];
+  document.querySelectorAll('#winningsContainer .entry-row').forEach(row => {
+    const name = row.querySelector('.name').value.trim();
+    const amount = parseFloat(row.querySelector('.amount').value);
+    if (!isNaN(amount)) winnings.push({ name, amount });
+  });
   const total = draws.reduce((sum, d) => sum + d.entries.reduce((s, e) => s + e.amount, 0), 0);
   const balance = total * 0.73;
-  return { date, draws, total, balance };
+  const winningsRaw = winnings.reduce((s, w) => s + w.amount, 0);
+  const winningsPayout = winningsRaw * 800;
+  const finalBalance = balance - winningsPayout;
+  return { date, draws, total, balance, winnings, winningsPayout, finalBalance };
 }
 
 function saveEntry() {
@@ -435,11 +511,15 @@ function loadHistory() {
   records.forEach(rec => {
     const div = document.createElement('div');
     div.className = 'history-item';
+    const winPayout = rec.winningsPayout || 0;
+    const finalBal = (rec.finalBalance !== undefined) ? rec.finalBalance : rec.balance;
     div.innerHTML = `
       <div class="hd">${rec.date}<br><span style="font-size:0.75rem;">${rec.draws.length} draw(s)</span></div>
       <div class="hv">
         <div class="amt">Total: ${rec.total.toFixed(2)}</div>
         <div class="bal">Balance: ${rec.balance.toFixed(2)}</div>
+        ${winPayout ? `<div class="bal" style="color:var(--danger);">Winnings: -${winPayout.toFixed(2)}</div>` : ''}
+        <div class="bal" style="font-weight:700;">Final: ${finalBal.toFixed(2)}</div>
         <button class="del-history" data-date="${rec.date}" type="button">Delete</button>
       </div>
     `;
@@ -461,11 +541,15 @@ document.getElementById('addDrawBtn').addEventListener('click', () => {
 });
 document.getElementById('saveBtn').addEventListener('click', saveEntry);
 document.getElementById('refreshHistoryBtn').addEventListener('click', loadHistory);
+document.getElementById('addWinBtn').addEventListener('click', () => {
+  document.getElementById('winningsContainer').appendChild(makeWinRow());
+});
 
 // Start with 3 draws pre-added
 addDraw('1st');
 addDraw('2nd');
 addDraw('3rd');
+document.getElementById('winningsContainer').appendChild(makeWinRow());
 loadHistory();
 
 // ---------- PWA install handling ----------
