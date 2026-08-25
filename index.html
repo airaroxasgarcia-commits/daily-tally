@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Daily Tally Calculator</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tally">
+<meta name="mobile-web-app-capable" content="yes">
+
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #171a21;
+    --card-2: #1e2229;
+    --border: #2a2f3a;
+    --text: #eef1f6;
+    --muted: #9aa3b2;
+    --accent: #4f8cff;
+    --accent-2: #34d399;
+    --danger: #f87171;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overscroll-behavior-y: none;
+  }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    padding: calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  h1 {
+    font-size: 1.25rem;
+    margin: 0 0 4px 0;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+  .install-btn {
+    display: none;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .date-input {
+    background: var(--card-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 16px;
+    width: 100%;
+  }
+  .draw-block {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 12px;
+    background: var(--card-2);
+  }
+  .draw-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .draw-title-input {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.95rem;
+    width: 60%;
+    padding: 4px 0;
+  }
+  .entry-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .entry-row input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 8px;
+    font-size: 16px;
+    min-width: 0;
+  }
+  .entry-row input.name { flex: 1.2; }
+  .entry-row input.amount { flex: 1; }
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-add {
+    background: var(--card);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    width: 100%;
+    margin-top: 2px;
+  }
+  .btn-add-draw {
+    background: var(--accent);
+    color: white;
+    width: 100%;
+    margin-top: 4px;
+    padding: 11px;
+  }
+  .btn-remove {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+  .btn-remove-draw {
+    background: transparent;
+    color: var(--danger);
+    border: none;
+    font-size: 0.78rem;
+    padding: 2px 4px;
+    flex-shrink: 0;
+  }
+  .btn-save {
+    background: var(--accent-2);
+    color: #06251b;
+    width: 100%;
+    padding: 13px;
+    font-size: 1rem;
+    margin-top: 6px;
+  }
+  .subtotal {
+    text-align: right;
+    color: var(--muted);
+    font-size: 0.82rem;
+    margin-top: 4px;
+  }
+  .summary {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.95rem;
+  }
+  .summary .line { display: flex; justify-content: space-between; }
+  .summary .total {
+    font-weight: 700;
+    font-size: 1.1rem;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    margin-top: 4px;
+  }
+  .summary .balance {
+    font-weight: 700;
+    color: var(--accent-2);
+    font-size: 1.15rem;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+    gap: 8px;
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .hd { color: var(--muted); font-size: 0.85rem; }
+  .history-item .hv { text-align: right; }
+  .history-item .hv .amt { font-weight: 600; }
+  .history-item .hv .bal { color: var(--accent-2); font-size: 0.85rem; }
+  .empty {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 10px 0;
+  }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .toolbar button {
+    flex: 1;
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .del-history {
+    background: transparent;
+    border: none;
+    color: var(--danger);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .ios-hint {
+    display: none;
+    background: var(--card-2);
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top-row">
+    <div>
+      <h1>Daily Tally Calculator</h1>
+      <div class="sub">Enter names &amp; amounts per draw. Total and balance (× 0.73) calculate automatically and save per day.</div>
+    </div>
+    <button class="install-btn" id="installBtn">Install App</button>
+  </div>
+
+  <div class="ios-hint" id="iosHint">
+    To install: tap the Share icon in Safari, then "Add to Home Screen".
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label for="entryDate" style="color:var(--muted); font-size:0.85rem; white-space:nowrap;">Date</label>
+      <input type="date" id="entryDate" class="date-input">
+    </div>
+
+    <div id="drawsContainer"></div>
+
+    <button class="btn-add-draw" id="addDrawBtn">+ Add Draw</button>
+  </div>
+
+  <div class="card">
+    <div class="summary" id="summaryBox">
+      <div class="line"><span>Total</span><span id="totalVal">0.00</span></div>
+      <div class="line total"><span>Grand Total</span><span id="grandTotalVal">0.00</span></div>
+      <div class="line balance"><span>Balance (× 0.73)</span><span id="balanceVal">0.00</span></div>
+    </div>
+    <button class="btn-save" id="saveBtn">Save Today's Entry</button>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <button id="refreshHistoryBtn">Refresh History</button>
+    </div>
+    <div id="historyContainer"><div class="empty">Loading history…</div></div>
+  </div>
+
+</div>
+
+<script>
+// ---------- Storage (localStorage-backed) ----------
+const store = {
+  set(key, value) { localStorage.setItem(key, value); return true; },
+  get(key) { const v = localStorage.getItem(key); return v === null ? null : v; },
+  remove(key) { localStorage.removeItem(key); },
+  keys(prefix) {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(prefix)) out.push(k);
+    }
+    return out;
+  }
+};
+
+let drawCount = 0;
+let entryCount = {};
+
+function todayStr() {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - off * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function makeEntryRow(drawId) {
+  entryCount[drawId] = (entryCount[drawId] || 0) + 1;
+  const row = document.createElement('div');
+  row.className = 'entry-row';
+  row.innerHTML = `
+    <input type="text" class="name" placeholder="Name" />
+    <input type="number" class="amount" placeholder="Amount" step="0.01" inputmode="decimal" />
+    <button class="btn-remove" type="button">✕</button>
+  `;
+  row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalc));
+  row.querySelector('.btn-remove').addEventListener('click', () => { row.remove(); recalc(); });
+  return row;
+}
+
+function addDraw(label) {
+  drawCount++;
+  const drawId = 'draw' + drawCount;
+  entryCount[drawId] = 0;
+  const block = document.createElement('div');
+  block.className = 'draw-block';
+  block.dataset.drawId = drawId;
+  block.innerHTML = `
+    <div class="draw-header">
+      <input type="text" class="draw-title-input" value="${label}" />
+      <button class="btn-remove-draw" type="button">Remove draw</button>
+    </div>
+    <div class="entries-container"></div>
+    <button class="btn-add" type="button">+ Add Name</button>
+    <div class="subtotal">Subtotal: <span class="draw-subtotal">0.00</span></div>
+  `;
+  document.getElementById('drawsContainer').appendChild(block);
+  const entriesContainer = block.querySelector('.entries-container');
+  entriesContainer.appendChild(makeEntryRow(drawId));
+  block.querySelector('.draw-title-input').addEventListener('input', recalc);
+  block.querySelector('.btn-remove-draw').addEventListener('click', () => { block.remove(); recalc(); });
+  block.querySelector('.btn-add').addEventListener('click', () => {
+    entriesContainer.appendChild(makeEntryRow(drawId));
+  });
+  recalc();
+}
+
+function recalc() {
+  let grandTotal = 0;
+  document.querySelectorAll('.draw-block').forEach(block => {
+    let subtotal = 0;
+    block.querySelectorAll('.entry-row').forEach(row => {
+      const amt = parseFloat(row.querySelector('.amount').value);
+      if (!isNaN(amt)) subtotal += amt;
+    });
+    block.querySelector('.draw-subtotal').textContent = subtotal.toFixed(2);
+    grandTotal += subtotal;
+  });
+  document.getElementById('totalVal').textContent = grandTotal.toFixed(2);
+  document.getElementById('grandTotalVal').textContent = grandTotal.toFixed(2);
+  document.getElementById('balanceVal').textContent = (grandTotal * 0.73).toFixed(2);
+  return grandTotal;
+}
+
+function collectData() {
+  const date = document.getElementById('entryDate').value || todayStr();
+  const draws = [];
+  document.querySelectorAll('.draw-block').forEach(block => {
+    const title = block.querySelector('.draw-title-input').value || 'Draw';
+    const entries = [];
+    block.querySelectorAll('.entry-row').forEach(row => {
+      const name = row.querySelector('.name').value.trim();
+      const amount = parseFloat(row.querySelector('.amount').value);
+      if (name && !isNaN(amount)) entries.push({ name, amount });
+    });
+    if (entries.length) draws.push({ title, entries });
+  });
+  const total = draws.reduce((sum, d) => sum + d.entries.reduce((s, e) => s + e.amount, 0), 0);
+  const balance = total * 0.73;
+  return { date, draws, total, balance };
+}
+
+function saveEntry() {
+  const data = collectData();
+  if (!data.draws.length) {
+    alert('Add at least one name and amount before saving.');
+    return;
+  }
+  const saveBtn = document.getElementById('saveBtn');
+  try {
+    store.set('tally:' + data.date, JSON.stringify(data));
+    saveBtn.textContent = 'Saved ✓';
+    setTimeout(() => { saveBtn.textContent = "Save Today's Entry"; }, 1200);
+    loadHistory();
+  } catch (e) {
+    console.error(e);
+    alert('Error saving entry.');
+  }
+}
+
+function loadHistory() {
+  const container = document.getElementById('historyContainer');
+  const keys = store.keys('tally:');
+  if (!keys.length) {
+    container.innerHTML = '<div class="empty">No saved days yet.</div>';
+    return;
+  }
+  const records = keys.map(k => {
+    try { return JSON.parse(store.get(k)); } catch (e) { return null; }
+  }).filter(Boolean);
+  records.sort((a, b) => b.date.localeCompare(a.date));
+  container.innerHTML = '';
+  records.forEach(rec => {
+    const div = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML = `
+      <div class="hd">${rec.date}<br><span style="font-size:0.75rem;">${rec.draws.length} draw(s)</span></div>
+      <div class="hv">
+        <div class="amt">Total: ${rec.total.toFixed(2)}</div>
+        <div class="bal">Balance: ${rec.balance.toFixed(2)}</div>
+        <button class="del-history" data-date="${rec.date}" type="button">Delete</button>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+  container.querySelectorAll('.del-history').forEach(btn => {
+    btn.addEventListener('click', () => {
+      store.remove('tally:' + btn.dataset.date);
+      loadHistory();
+    });
+  });
+}
+
+document.getElementById('entryDate').value = todayStr();
+document.getElementById('addDrawBtn').addEventListener('click', () => {
+  const n = document.querySelectorAll('.draw-block').length + 1;
+  const suffix = n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th';
+  addDraw(n + suffix);
+});
+document.getElementById('saveBtn').addEventListener('click', saveEntry);
+document.getElementById('refreshHistoryBtn').addEventListener('click', loadHistory);
+
+// Start with 3 draws pre-added
+addDraw('1st');
+addDraw('2nd');
+addDraw('3rd');
+loadHistory();
+
+// ---------- PWA install handling ----------
+let deferredPrompt = null;
+const installBtn = document.getElementById('installBtn');
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = 'inline-block';
+});
+
+installBtn.addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  installBtn.style.display = 'none';
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+window.addEventListener('appinstalled', () => {
+  installBtn.style.display = 'none';
+});
+
+// iOS Safari has no beforeinstallprompt — show manual instructions
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isInStandaloneMode = ('standalone' in navigator) && navigator.standalone;
+if (isIOS && !isInStandaloneMode) {
+  document.getElementById('iosHint').style.display = 'block';
+}
+
+// ---------- Service worker registration ----------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed:', err));
+  });
+}
+</script>
+
+</body>
+</html>
